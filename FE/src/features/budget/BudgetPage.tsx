@@ -60,7 +60,7 @@ export function BudgetPage() {
           }}
         />
         <p className="text-[11px] text-[#7a6a5a] uppercase tracking-widest mb-1.5">
-          Harus disisihkan bulan ini
+          Budget Bulanan
         </p>
         <p className="text-3xl font-bold text-bg tracking-tight font-mono">
           Rp {formatIDR(grandTotal(categories))}
@@ -140,7 +140,9 @@ export function BudgetPage() {
           <Plus size={15} /> {submitting ? "Menyimpan..." : "Kategori"}
         </button>
       </div>
-      {error && <p className="text-xs text-red font-semibold mt-1.5">{error}</p>}
+      {error && (
+        <p className="text-xs text-red font-semibold mt-1.5">{error}</p>
+      )}
     </div>
   );
 }
