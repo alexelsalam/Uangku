@@ -3,12 +3,16 @@ export interface BudgetItemDTO {
   nama: string;
   harga: number;
   lama: number;
+  createdAt: string;
 }
 
 export interface BudgetCategoryDTO {
   id: string;
   nama: string;
   items: BudgetItemDTO[];
+  allocatedTotal: number;
+  spentTotal: number;
+  remaining: number;
 }
 
 export interface CategoryPayload {

@@ -14,10 +14,9 @@ export default defineConfig({
         secure: false,
       },
       "/transactions": {
-        target: "https://uangku-api.vercel.app",
+        target: "http://localhost:3000",
         changeOrigin: true,
         secure: false,
-        rewrite: (p) => p.replace(/^\/transactions/, "/transactions"),
       },
       "/authLogin": {
         target: "https://uangku-api.vercel.app",

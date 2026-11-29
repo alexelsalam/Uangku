@@ -39,9 +39,16 @@ export function TransactionItem({ data }: { data: Transactions[] }) {
               <p className="text-sm font-semibold text-ink truncate">
                 {item.catatan || item.kategori}
               </p>
-              <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-border text-ink-2 mt-0.5">
-                {item.kategori}
-              </span>
+              <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-border text-ink-2">
+                  {item.kategori}
+                </span>
+                {item.tipe === "Pengeluaran" && item.wallet_name && (
+                  <span className="inline-block text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-light text-amber border border-amber-mid/50">
+                    Dompet: {item.wallet_name}
+                  </span>
+                )}
+              </div>
             </div>
 
             {/* Amount */}

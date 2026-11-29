@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { formatIDR } from "../../utils";
 import { useApp } from "../../hooks/useAppContext";
 import { CategoryCard } from "./CategoryCard";
@@ -7,6 +8,7 @@ import { useBudgetStore } from "./budget.store";
 import { grandTotal } from "./budget.utils";
 
 export function BudgetPage() {
+  const navigate = useNavigate();
   const categories = useBudgetStore((s) => s.categories);
   const loading = useBudgetStore((s) => s.loading);
   const loadError = useBudgetStore((s) => s.error);
@@ -48,6 +50,14 @@ export function BudgetPage() {
     <div className="flex-1 overflow-y-auto h-screen hide-scrollbar px-5 pb-28">
       <div className="flex justify-between items-center py-3">
         <h1 className="text-xl font-bold text-ink">Budget</h1>
+        <button
+          type="button"
+          onClick={() => navigate("/dompet")}
+          className="px-3 py-1.5 rounded-xl bg-surface border border-border text-xs font-bold text-ink flex items-center gap-1.5 cursor-pointer active:bg-amber-light active:border-amber transition-colors"
+        >
+          <Wallet size={14} className="text-amber" />
+          Dompet
+        </button>
       </div>
 
       {/* Hero Summary Card */}
@@ -62,10 +72,10 @@ export function BudgetPage() {
         <p className="text-[11px] text-[#7a6a5a] uppercase tracking-widest mb-1.5">
           Budget Bulanan
         </p>
-        <p className="text-3xl font-bold text-bg tracking-tight font-mono">
+        <p className="text-4xl font-bold text-bg tracking-tight font-mono">
           Rp {formatIDR(grandTotal(categories))}
         </p>
-        <p className="text-xs text-[#7a6a5a] mt-1.5">
+        <p className="text-xs text-[#7a6a5a] mt-2">
           {categories.length} kategori · {itemCount} sub item
         </p>
       </div>
@@ -74,8 +84,8 @@ export function BudgetPage() {
       <div className="mb-4 bg-amber-light border border-amber-mid rounded-[12px] px-3.5 py-2.5 flex gap-2.5">
         <span className="text-base shrink-0 mt-0.5">💡</span>
         <p className="text-[11px] text-[#7a4a10] leading-relaxed">
-          Catat kebutuhan berkala beserta harga dan masa pakainya — nominal
-          sisihan per bulan dihitung otomatis.
+          Setiap sub-item dibagi rata per bulan sesuai lama pemakaian, lalu
+          dijumlahkan per kategori.
         </p>
       </div>
 

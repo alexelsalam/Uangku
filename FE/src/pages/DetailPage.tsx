@@ -7,12 +7,14 @@ import { useNavigate, useParams } from "react-router-dom";
 import { CATEGORIES } from "../data/catergoryMeta";
 import apiData from "../api/apiData";
 import { useApp } from "../hooks/useAppContext";
+import { useBudgetStore } from "../features/budget/budget.store";
 
 export function DetailPage() {
   const showToast = useApp().showToast;
   const { id } = useParams();
   const navigate = useNavigate();
-  const { allTransactions, getAllTransactions } = useAppStore();
+  const { allTransactions, getAllTransactions, triggerRefetch } = useAppStore();
+  const fetchBudgetCategories = useBudgetStore((s) => s.fetchCategories);
 
   useEffect(() => {
     getAllTransactions();
@@ -33,6 +35,8 @@ export function DetailPage() {
       if (!res) {
         throw new Error("gagal dihapus/id salah");
       }
+      triggerRefetch();
+      await fetchBudgetCategories();
       showToast("🗑 Transaksi dihapus");
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
@@ -111,6 +115,16 @@ export function DetailPage() {
       <div className="px-5">
         {[
           { label: "Kategori", value: `${cat?.id}` },
+          ...(isExpense
+            ? [
+                {
+                  label: "Sumber Dana",
+                  value: tx!.wallet_name
+                    ? `Dompet ${tx!.wallet_name}`
+                    : "Umum",
+                },
+              ]
+            : []),
           { label: "Tanggal", value: formatDate(tx!.tanggal) },
           { label: "Waktu", value: `${tx!.waktu} WIB` },
           { label: "Catatan", value: tx!.catatan || "—" },

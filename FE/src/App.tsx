@@ -11,6 +11,7 @@ import { HomePage } from "./pages/HomePage.js";
 import { DetailPage } from "./pages/DetailPage.js";
 import { ProfilePage } from "./pages/ProfilePage.js";
 import { BudgetPage } from "./features/budget/BudgetPage.js";
+import { DompetPage } from "./features/budget/DompetPage.js";
 import { AddPage } from "./pages/AddPage.js";
 import { ReportPage } from "./pages/RaportPage.js";
 import { AppProvider, useApp } from "./hooks/useAppContext.js";
@@ -30,6 +31,7 @@ function App() {
               <Route path="/report" element={<ReportPage />} />
               <Route path="/add" element={<AddPage />} />
               <Route path="/budget" element={<BudgetPage />} />
+              <Route path="/dompet" element={<DompetPage />} />
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
             <Route element={<AuthMiddleware />}>

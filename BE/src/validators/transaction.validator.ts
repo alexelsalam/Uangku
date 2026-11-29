@@ -3,6 +3,13 @@ import type {
   DateRange,
 } from "../types/transaction.types.js";
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(id: string): boolean {
+  return UUID_REGEX.test(id);
+}
+
 export function isValidDate(d: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(d) && !isNaN(Date.parse(d));
 }
@@ -20,8 +27,9 @@ export function resolveRange(dari?: string, sampai?: string): DateRange {
 
 export function validateTransactionPayload(
   body: Partial<TransactionPayload>,
+  options?: { requireExpenseWallet?: boolean },
 ): string | null {
-  const { tipe, kategori, jumlah, pembayaran, waktu, tanggal } = body;
+  const { tipe, kategori, jumlah, pembayaran, waktu, tanggal, wallet_category_id } = body;
 
   if (!tipe || !["Pemasukan", "Pengeluaran"].includes(tipe))
     return "tipe harus Pemasukan atau Pengeluaran";
@@ -39,6 +47,20 @@ export function validateTransactionPayload(
   if (!waktu || typeof waktu !== "string") return "waktu tidak valid";
   if (!tanggal || !isValidDate(tanggal))
     return "tanggal tidak valid (format: YYYY-MM-DD)";
+  if (
+    wallet_category_id !== undefined &&
+    wallet_category_id !== null &&
+    (typeof wallet_category_id !== "string" || !isValidUuid(wallet_category_id))
+  ) {
+    return "wallet_category_id tidak valid";
+  }
+  if (
+    options?.requireExpenseWallet &&
+    tipe === "Pengeluaran" &&
+    !wallet_category_id
+  ) {
+    return "wallet_category_id wajib dipilih untuk pengeluaran";
+  }
 
   return null;
 }

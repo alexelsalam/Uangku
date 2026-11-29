@@ -6,12 +6,36 @@ import type {
   TotalResult,
 } from "../types/transaction.types.js";
 
+export class WalletNotFoundError extends Error {
+  constructor() {
+    super("Dompet kategori tidak ditemukan");
+    this.name = "WalletNotFoundError";
+  }
+}
+
+async function resolveWalletCategoryId(
+  userId: string,
+  tipe: TransactionPayload["tipe"],
+  walletCategoryId?: string | null,
+): Promise<string | null> {
+  if (tipe !== "Pengeluaran" || !walletCategoryId) return null;
+
+  const check = await pool.query(
+    `SELECT id FROM budget_categories WHERE id = $1 AND users_id = $2`,
+    [walletCategoryId, userId],
+  );
+  if ((check.rowCount ?? 0) === 0) {
+    throw new WalletNotFoundError();
+  }
+  return walletCategoryId;
+}
+
 export async function findTransactions(
   userId: string,
   filter: TransactionFilter,
   options?: { limit?: number; offset?: number },
 ) {
-  const conditions: string[] = ["users_id = $1"];
+  const conditions: string[] = ["t.users_id = $1"];
   const params: unknown[] = [userId];
   let idx = 2;
 
@@ -21,27 +45,51 @@ export async function findTransactions(
     idx += values.length;
   };
 
-  const { id, tipe, kategori, min, max, pembayaran, dari, sampai } = filter;
+  const {
+    id,
+    tipe,
+    kategori,
+    min,
+    max,
+    pembayaran,
+    wallet_category_id,
+    dari,
+    sampai,
+  } = filter;
 
-  if (id && !isNaN(Number(id))) push(`id = $${idx}`, Number(id));
-  if (tipe) push(`tipe = $${idx}`, tipe.trim());
-  if (kategori) push(`kategori = $${idx}`, kategori.trim());
-  if (pembayaran) push(`pembayaran = $${idx}`, pembayaran.trim());
+  if (id) push(`t.id::text = $${idx}`, id.trim());
+  if (tipe) push(`t.tipe = $${idx}`, tipe.trim());
+  if (kategori) push(`t.kategori = $${idx}`, kategori.trim());
+  if (pembayaran) push(`t.pembayaran = $${idx}`, pembayaran.trim());
+  if (wallet_category_id)
+    push(`t.wallet_category_id = $${idx}`, wallet_category_id.trim());
 
-  if (min != null) push(`jumlah >= $${idx}`, Number(min));
-  if (max != null) push(`jumlah <= $${idx}`, Number(max));
+  if (min != null) push(`t.jumlah >= $${idx}`, Number(min));
+  if (max != null) push(`t.jumlah <= $${idx}`, Number(max));
 
-  if (dari) push(`tanggal >= $${idx}`, dari);
-  if (sampai) push(`tanggal <= $${idx}`, sampai);
+  if (dari) push(`t.tanggal >= $${idx}`, dari);
+  if (sampai) push(`t.tanggal <= $${idx}`, sampai);
 
   const limit = options?.limit ?? 50;
   const offset = options?.offset ?? 0;
 
   const query = `
-    SELECT id, tipe, kategori, jumlah, pembayaran, tanggal, waktu,catatan
-    FROM transactions
+    SELECT
+      t.id,
+      t.tipe,
+      t.kategori,
+      t.jumlah,
+      t.pembayaran,
+      t.tanggal,
+      t.waktu,
+      t.catatan,
+      t.wallet_category_id,
+      bc.nama AS wallet_name
+    FROM transactions t
+    LEFT JOIN budget_categories bc
+      ON bc.id = t.wallet_category_id AND bc.users_id = t.users_id
     WHERE ${conditions.join(" AND ")}
-    ORDER BY tanggal DESC, waktu DESC
+    ORDER BY t.tanggal DESC, t.waktu DESC
     LIMIT $${idx} OFFSET $${idx + 1}
   `;
   params.push(limit, offset);
@@ -84,10 +132,16 @@ export async function createTransaction(
   userId: string,
   data: TransactionPayload,
 ) {
+  const walletCategoryId = await resolveWalletCategoryId(
+    userId,
+    data.tipe,
+    data.wallet_category_id,
+  );
+
   const query = `
     INSERT INTO transactions
-      (users_id, tipe, kategori, jumlah, pembayaran, waktu, tanggal, catatan)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      (users_id, tipe, kategori, jumlah, pembayaran, waktu, tanggal, catatan, wallet_category_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
     RETURNING id
   `;
   const values = [
@@ -99,22 +153,30 @@ export async function createTransaction(
     data.waktu,
     data.tanggal,
     data.catatan?.trim() ?? null,
+    walletCategoryId,
   ];
 
   const result = await pool.query(query, values);
-  return result.rows[0].id as number;
+  return result.rows[0].id as string;
 }
 
 export async function updateTransaction(
-  id: number,
+  id: string,
   userId: string,
   data: TransactionPayload,
 ) {
+  const walletCategoryId = await resolveWalletCategoryId(
+    userId,
+    data.tipe,
+    data.wallet_category_id,
+  );
+
   const query = `
     UPDATE transactions
     SET tipe = $1, kategori = $2, jumlah = $3,
-        pembayaran = $4, waktu = $5, tanggal = $6, catatan = $7
-    WHERE id = $8 AND users_id = $9
+        pembayaran = $4, waktu = $5, tanggal = $6, catatan = $7,
+        wallet_category_id = $8
+    WHERE id = $9 AND users_id = $10
     RETURNING id
   `;
   const values = [
@@ -125,6 +187,7 @@ export async function updateTransaction(
     data.waktu,
     data.tanggal,
     data.catatan?.trim() ?? null,
+    walletCategoryId,
     id,
     userId,
   ];

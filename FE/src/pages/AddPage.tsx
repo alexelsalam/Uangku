@@ -1,26 +1,58 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatIDR } from "../utils/index";
 import { CATEGORIES, FALLBACK_META } from "../data/catergoryMeta";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Wallet } from "lucide-react";
 import { Payload } from "../utils/interfaces";
 import apiData from "../api/apiData";
 import { jwtDecode } from "jwt-decode";
 import { CustomJwtPayload, TransactionType } from "../types";
+import { useBudgetStore } from "../features/budget/budget.store";
+import { useApp } from "../hooks/useAppContext";
+import { useAppStore } from "../store/store";
 
 const EXPENSE_CATS = CATEGORIES.filter((c) => c.type === "Pengeluaran");
 const INCOME_CATS = CATEGORIES.filter((c) => c.type === "Pemasukan");
 
+const formatSignedRp = (value: number) =>
+  value < 0 ? `-Rp ${formatIDR(Math.abs(value))}` : `Rp ${formatIDR(value)}`;
+
 export function AddPage() {
   const navigate = useNavigate();
+  const { showToast } = useApp();
+  const triggerRefetch = useAppStore((s) => s.triggerRefetch);
+  const budgetCategories = useBudgetStore((s) => s.categories);
+  const budgetLoading = useBudgetStore((s) => s.loading);
+  const fetchBudgetCategories = useBudgetStore((s) => s.fetchCategories);
+
   const [txType, setTxType] = useState<TransactionType>("Pengeluaran");
   const [numRaw, setNumRaw] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [categoryId, setCategoryId] = useState("FnB");
+  const [walletCategoryId, setWalletCategoryId] = useState<string | null>(null);
   const [showNumpad, setShowNumpad] = useState(false);
+  const [saving, setSaving] = useState(false);
   const displayAmount = numRaw ? formatIDR(parseInt(numRaw)) : "0";
   const cats = txType === "Pengeluaran" ? EXPENSE_CATS : INCOME_CATS;
+  const selectedWallet = budgetCategories.find((w) => w.id === walletCategoryId);
+  const currentAmount = parseInt(numRaw || "0", 10) || 0;
+
+  useEffect(() => {
+    void fetchBudgetCategories();
+  }, [fetchBudgetCategories]);
+
+  useEffect(() => {
+    if (txType !== "Pengeluaran") return;
+    if (budgetCategories.length === 0) {
+      if (walletCategoryId !== null) setWalletCategoryId(null);
+      return;
+    }
+    const exists = budgetCategories.some((w) => w.id === walletCategoryId);
+    if (!walletCategoryId || !exists) {
+      setWalletCategoryId(budgetCategories[0].id);
+    }
+  }, [txType, budgetCategories, walletCategoryId]);
   const token = localStorage.getItem("token");
   let username = "";
   if (token) {
@@ -42,13 +74,18 @@ export function AddPage() {
   }
 
   const handleSave = async () => {
-    const amount = parseInt(numRaw || "0");
+    if (saving) return;
+    const amount = parseInt(numRaw || "0", 10);
     if (!amount) {
       alert("⚠ Masukkan jumlah transaksi");
       return;
     }
-    console.log("note", note);
+    if (txType === "Pengeluaran" && !walletCategoryId) {
+      showToast("⚠ Buat atau pilih dompet kategori di Budget terlebih dahulu");
+      return;
+    }
 
+    setSaving(true);
     try {
       const payload: Payload = {
         tipe: txType,
@@ -63,18 +100,35 @@ export function AddPage() {
         }),
         tanggal: date,
         users_id: username,
+        wallet_category_id:
+          txType === "Pengeluaran" ? walletCategoryId : null,
       };
-      await apiData(null, null, "POST", payload);
-    } catch (error) {
-      console.error("Error saving transaction:", error);
-      alert("⚠ Terjadi kesalahan saat menyimpan transaksi");
-    } finally {
+      const res = await apiData(null, null, "POST", payload);
+      if (!res) {
+        showToast("❌ Gagal menyimpan transaksi");
+        return;
+      }
+
       setNumRaw("");
       setNote("");
       setDate(new Date().toISOString().slice(0, 10));
       setCategoryId(txType === "Pengeluaran" ? "FnB" : "salary");
-      setTxType("Pengeluaran");
+      setWalletCategoryId(
+        txType === "Pengeluaran" ? (budgetCategories[0]?.id ?? null) : null,
+      );
       setShowNumpad(false);
+      triggerRefetch();
+      await fetchBudgetCategories();
+      showToast(
+        txType === "Pengeluaran" && selectedWallet
+          ? `✅ Pengeluaran dicatat dari dompet ${selectedWallet.nama}`
+          : "✅ Transaksi disimpan",
+      );
+    } catch (error) {
+      console.error("Error saving transaction:", error);
+      showToast("❌ Terjadi kesalahan saat menyimpan transaksi");
+    } finally {
+      setSaving(false);
     }
   };
   return (
@@ -113,6 +167,7 @@ export function AddPage() {
             onClick={() => {
               setTxType("Pemasukan");
               setCategoryId("salary");
+              setWalletCategoryId(null);
             }}
             className={`flex-1 py-2.5 text-sm font-bold rounded-[10px] transition-all
               ${
@@ -171,6 +226,82 @@ export function AddPage() {
             onChange={(e) => setDate(e.target.value)}
           />
         </div>
+
+        {/* Wallet selector (Pengeluaran only) */}
+        {txType === "Pengeluaran" && (
+          <div className="px-5 mb-4">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-[11px] font-bold text-[var(--color-ink-3)] uppercase tracking-wider flex items-center gap-1.5">
+                <Wallet size={12} /> Ambil dari Dompet
+              </p>
+              {budgetLoading && budgetCategories.length === 0 && (
+                <span className="text-[10px] text-[var(--color-ink-3)]">
+                  Memuat dompet...
+                </span>
+              )}
+            </div>
+
+            {!budgetLoading && budgetCategories.length === 0 ? (
+              <div className="bg-[var(--color-surface)] border border-dashed border-[var(--color-border)] rounded-xl p-3.5 flex items-center justify-between gap-3">
+                <p className="text-xs text-[var(--color-ink-2)]">
+                  Belum ada dompet kategori. Buat di Budget untuk mencatat pengeluaran.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/budget")}
+                  className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--color-ink)] text-[var(--color-bg)] text-xs font-bold cursor-pointer"
+                >
+                  Buat Budget
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+                {budgetCategories.map((w) => {
+                  const selected = walletCategoryId === w.id;
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWalletCategoryId(w.id)}
+                      className={`shrink-0 text-left px-3 py-2 rounded-xl border-[1.5px] transition-all cursor-pointer ${
+                        selected
+                          ? "bg-[var(--color-amber-light)] border-[var(--color-amber)]"
+                          : "bg-[var(--color-surface)] border-[var(--color-border)]"
+                      }`}
+                    >
+                      <p
+                        className={`text-xs font-bold ${
+                          selected
+                            ? "text-[var(--color-amber)]"
+                            : "text-[var(--color-ink)]"
+                        }`}
+                      >
+                        {w.nama}
+                      </p>
+                      <p
+                        className={`text-[10px] font-mono ${
+                          w.remaining < 0
+                            ? "text-[var(--color-red)] font-semibold"
+                            : "text-[var(--color-ink-3)]"
+                        }`}
+                      >
+                        Sisa {formatSignedRp(w.remaining)}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {selectedWallet && currentAmount > selectedWallet.remaining && (
+              <p className="text-[11px] text-[var(--color-red)] font-semibold mt-1.5">
+                Melebihi sisa dompet {selectedWallet.nama} — saldo dompet akan
+                menjadi{" "}
+                {formatSignedRp(selectedWallet.remaining - currentAmount)}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Category */}
         {/* Category */}
@@ -247,9 +378,10 @@ export function AddPage() {
           </div>
           <button
             onClick={handleSave}
-            className="w-full bg-[var(--color-ink)] text-[var(--color-bg)] rounded-[14px] py-4 text-base font-bold active:bg-[var(--color-amber)] transition-colors"
+            disabled={saving}
+            className="w-full bg-[var(--color-ink)] text-[var(--color-bg)] rounded-[14px] py-4 text-base font-bold active:bg-[var(--color-amber)] transition-colors disabled:opacity-60"
           >
-            Simpan Transaksi
+            {saving ? "Menyimpan..." : "Simpan Transaksi"}
           </button>
         </div>
       )}

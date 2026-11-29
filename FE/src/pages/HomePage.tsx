@@ -177,6 +177,11 @@ export function HomePage() {
       onClick: () => navigate("/budget"),
     },
     {
+      emoji: "👛",
+      label: "Dompet",
+      onClick: () => navigate("/dompet"),
+    },
+    {
       emoji: "📤",
       label: "Export",
       onClick: () => handleExport(allTransactions),
@@ -273,15 +278,15 @@ export function HomePage() {
         <p className="text-[11px] font-bold text-ink-2 uppercase tracking-wider mb-3">
           Aksi Cepat
         </p>
-        <div className="grid grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-5 gap-2">
           {quickActions.map((a) => (
             <button
               key={a.label}
               onClick={a.onClick}
-              className="bg-surface border border-border rounded-md py-3.5 flex flex-col items-center gap-1.5 active:bg-amber-light active:border-amber transition-colors"
+              className="bg-surface border border-border rounded-md py-3 flex flex-col items-center gap-1 active:bg-amber-light active:border-amber transition-colors cursor-pointer"
             >
-              <span className="text-2xl">{a.emoji}</span>
-              <span className="text-sm font-semibold text-ink-2">
+              <span className="text-xl">{a.emoji}</span>
+              <span className="text-[11px] font-semibold text-ink-2">
                 {a.label}
               </span>
             </button>

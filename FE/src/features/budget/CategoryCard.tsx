@@ -73,8 +73,8 @@ export function CategoryCard({ category }: { category: BudgetCategory }) {
             {category.items.length} sub item
           </p>
         </div>
-        <span className="text-xs font-bold font-mono bg-amber-light text-amber border border-amber-mid/50 px-2.5 py-1 rounded-lg whitespace-nowrap">
-          Rp {formatIDR(categoryTotal(category))}
+        <span className="text-xs font-bold font-mono px-2.5 py-1 rounded-lg whitespace-nowrap bg-amber-light text-amber border border-amber-mid/50">
+          Rp {formatIDR(categoryTotal(category))}/bln
         </span>
       </button>
 
@@ -103,7 +103,7 @@ export function CategoryCard({ category }: { category: BudgetCategory }) {
                   </p>
                 </div>
                 <span className="text-sm font-bold font-mono text-ink whitespace-nowrap">
-                  Rp {formatIDR(monthlyCost(item))}
+                  Rp {formatIDR(monthlyCost(item))}/bln
                 </span>
               </button>
               <button

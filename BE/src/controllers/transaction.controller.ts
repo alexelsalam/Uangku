@@ -10,8 +10,17 @@ const SERVER_ERROR = "Terjadi kesalahan server";
 
 export async function getTransactions(req: Request, res: Response) {
   try {
-    const { id, tipe, kategori, min, max, pembayaran, dari, sampai } =
-      req.query as Record<string, string | undefined>;
+    const {
+      id,
+      tipe,
+      kategori,
+      min,
+      max,
+      pembayaran,
+      wallet_category_id,
+      dari,
+      sampai,
+    } = req.query as Record<string, string | undefined>;
 
     // Validasi
     const dateError = validator.validateDateRange(dari, sampai);
@@ -23,6 +32,8 @@ export async function getTransactions(req: Request, res: Response) {
       return res.status(400).json({ error: "min harus angka" });
     if (max && isNaN(Number(max)))
       return res.status(400).json({ error: "max harus angka" });
+    if (wallet_category_id && !validator.isValidUuid(wallet_category_id))
+      return res.status(400).json({ error: "wallet_category_id tidak valid" });
 
     const filter: TransactionFilter = {
       id,
@@ -31,6 +42,7 @@ export async function getTransactions(req: Request, res: Response) {
       min,
       max,
       pembayaran,
+      wallet_category_id,
       dari,
       sampai,
     };
@@ -61,7 +73,9 @@ export async function getTotals(req: Request, res: Response) {
 
 export async function createTransaction(req: Request, res: Response) {
   try {
-    const validationError = validator.validateTransactionPayload(req.body);
+    const validationError = validator.validateTransactionPayload(req.body, {
+      requireExpenseWallet: true,
+    });
     if (validationError)
       return res.status(400).json({ error: validationError });
 
@@ -73,6 +87,9 @@ export async function createTransaction(req: Request, res: Response) {
       .status(201)
       .json({ message: "Transaksi berhasil ditambahkan", id });
   } catch (error) {
+    if (error instanceof service.WalletNotFoundError) {
+      return res.status(404).json({ error: error.message });
+    }
     console.error("createTransaction:", error);
     return res.status(500).json({ error: SERVER_ERROR });
   }
@@ -88,7 +105,7 @@ export async function updateTransaction(req: Request, res: Response) {
       return res.status(400).json({ error: validationError });
 
     const affected = await service.updateTransaction(
-      Number(req.params.id),
+      req.params.id as string,
       req.user as string,
       req.body as TransactionPayload,
     );
@@ -100,6 +117,9 @@ export async function updateTransaction(req: Request, res: Response) {
 
     return res.json({ message: "Transaksi berhasil diperbarui" });
   } catch (error) {
+    if (error instanceof service.WalletNotFoundError) {
+      return res.status(404).json({ error: error.message });
+    }
     console.error("updateTransaction:", error);
     return res.status(500).json({ error: SERVER_ERROR });
   }

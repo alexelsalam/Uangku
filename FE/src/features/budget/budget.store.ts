@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { budgetApi } from "./budget.api";
+import { categoryAllocatedTotal } from "./budget.utils";
 import type { BudgetCategory, BudgetItemInput } from "./budget.types";
 
 interface BudgetState {
@@ -18,11 +19,20 @@ interface BudgetState {
   removeItem: (categoryId: string, itemId: string) => Promise<void>;
 }
 
+const withRecalculatedWallet = (c: BudgetCategory): BudgetCategory => {
+  const allocatedTotal = categoryAllocatedTotal(c);
+  return {
+    ...c,
+    allocatedTotal,
+    remaining: allocatedTotal - c.spentTotal,
+  };
+};
+
 const mapCategory = (
   cats: BudgetCategory[],
   id: string,
   fn: (c: BudgetCategory) => BudgetCategory,
-) => cats.map((c) => (c.id === id ? fn(c) : c));
+) => cats.map((c) => (c.id === id ? withRecalculatedWallet(fn(c)) : c));
 
 const getErrorMessage = (err: unknown): string =>
   err instanceof Error ? err.message : "Terjadi kesalahan";

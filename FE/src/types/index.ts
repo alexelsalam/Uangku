@@ -18,6 +18,8 @@ export interface Transaction {
   catatan: string;
   tanggal: string;
   waktu: string;
+  wallet_category_id?: string | null;
+  wallet_name?: string | null;
 }
 export interface TotalResult {
   dari: string;

@@ -1,7 +1,7 @@
 export type Tipe = "Pemasukan" | "Pengeluaran";
 export type Period = "Bulanan" | "Mingguan" | "3 Bulan" | "Tahunan";
 export interface Transactions {
-  id: number;
+  id: string | number;
   kategori: string;
   catatan: string;
   jumlah: number;
@@ -10,6 +10,8 @@ export interface Transactions {
   admin: string;
   waktu: string;
   tanggal: string;
+  wallet_category_id?: string | null;
+  wallet_name?: string | null;
 }
 export interface Payload {
   users_id: string;
@@ -21,4 +23,5 @@ export interface Payload {
   waktu: string;
   tanggal: string;
   catatan?: string;
+  wallet_category_id?: string | null;
 }

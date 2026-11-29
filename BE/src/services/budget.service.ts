@@ -5,10 +5,30 @@ import type {
   ItemPayload,
 } from "../types/budget.types.js";
 
+function getJakartaYearMonth(date: Date): { year: number; month: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Jakarta",
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(date);
+  const year = Number(parts.find((p) => p.type === "year")?.value ?? 0);
+  const month = Number(parts.find((p) => p.type === "month")?.value ?? 1);
+  return { year, month };
+}
+
+function monthsElapsed(createdAt: Date, now: { year: number; month: number }): number {
+  const created = getJakartaYearMonth(createdAt);
+  return Math.max(1, (now.year - created.year) * 12 + (now.month - created.month) + 1);
+}
+
+function monthlyCost(harga: number, lama: number): number {
+  return lama > 0 ? Math.round(harga / lama) : 0;
+}
+
 export async function getBudgetCategories(
   userId: string,
 ): Promise<BudgetCategoryDTO[]> {
-  const [catResult, itemResult] = await Promise.all([
+  const [catResult, itemResult, spentResult] = await Promise.all([
     pool.query<{ id: string; nama: string }>(
       `SELECT id, nama
        FROM budget_categories
@@ -22,32 +42,68 @@ export async function getBudgetCategories(
       nama: string;
       harga: string | number;
       lama: string | number;
+      created_at: Date | string;
     }>(
-      `SELECT id, category_id, nama, harga, lama
+      `SELECT id, category_id, nama, harga, lama, created_at
        FROM budget_items
        WHERE users_id = $1
        ORDER BY created_at ASC, id ASC`,
       [userId],
     ),
+    pool.query<{ wallet_category_id: string; spent: string | number }>(
+      `SELECT wallet_category_id, COALESCE(SUM(jumlah), 0)::bigint AS spent
+       FROM transactions
+       WHERE users_id = $1
+         AND tipe = 'Pengeluaran'
+         AND wallet_category_id IS NOT NULL
+       GROUP BY wallet_category_id`,
+      [userId],
+    ),
   ]);
 
+  const nowYM = getJakartaYearMonth(new Date());
   const itemsByCategory = new Map<string, BudgetItemDTO[]>();
+  const allocatedByCategory = new Map<string, number>();
+
   for (const row of itemResult.rows) {
+    const harga = Number(row.harga);
+    const lama = Number(row.lama);
+    const createdDate = new Date(row.created_at);
     const list = itemsByCategory.get(row.category_id) ?? [];
     list.push({
       id: row.id,
       nama: row.nama,
-      harga: Number(row.harga),
-      lama: Number(row.lama),
+      harga,
+      lama,
+      createdAt: createdDate.toISOString(),
     });
     itemsByCategory.set(row.category_id, list);
+
+    const itemAllocated =
+      monthlyCost(harga, lama) * monthsElapsed(createdDate, nowYM);
+    allocatedByCategory.set(
+      row.category_id,
+      (allocatedByCategory.get(row.category_id) ?? 0) + itemAllocated,
+    );
   }
 
-  return catResult.rows.map((cat) => ({
-    id: cat.id,
-    nama: cat.nama,
-    items: itemsByCategory.get(cat.id) ?? [],
-  }));
+  const spentByCategory = new Map<string, number>();
+  for (const row of spentResult.rows) {
+    spentByCategory.set(row.wallet_category_id, Number(row.spent));
+  }
+
+  return catResult.rows.map((cat) => {
+    const allocatedTotal = allocatedByCategory.get(cat.id) ?? 0;
+    const spentTotal = spentByCategory.get(cat.id) ?? 0;
+    return {
+      id: cat.id,
+      nama: cat.nama,
+      items: itemsByCategory.get(cat.id) ?? [],
+      allocatedTotal,
+      spentTotal,
+      remaining: allocatedTotal - spentTotal,
+    };
+  });
 }
 
 export async function createCategory(
@@ -64,6 +120,9 @@ export async function createCategory(
     id: result.rows[0].id,
     nama: result.rows[0].nama,
     items: [],
+    allocatedTotal: 0,
+    spentTotal: 0,
+    remaining: 0,
   };
 }
 
@@ -96,10 +155,11 @@ export async function createItem(
     nama: string;
     harga: string | number;
     lama: string | number;
+    created_at: Date | string;
   }>(
     `INSERT INTO budget_items (category_id, users_id, nama, harga, lama)
      VALUES ($1, $2, $3, $4, $5)
-     RETURNING id, nama, harga, lama`,
+     RETURNING id, nama, harga, lama, created_at`,
     [categoryId, userId, item.nama.trim(), Math.round(item.harga), item.lama],
   );
 
@@ -109,6 +169,7 @@ export async function createItem(
     nama: row.nama,
     harga: Number(row.harga),
     lama: Number(row.lama),
+    createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
@@ -123,11 +184,12 @@ export async function updateItem(
     nama: string;
     harga: string | number;
     lama: string | number;
+    created_at: Date | string;
   }>(
     `UPDATE budget_items
      SET nama = $1, harga = $2, lama = $3
      WHERE id = $4 AND category_id = $5 AND users_id = $6
-     RETURNING id, nama, harga, lama`,
+     RETURNING id, nama, harga, lama, created_at`,
     [
       item.nama.trim(),
       Math.round(item.harga),
@@ -145,6 +207,7 @@ export async function updateItem(
     nama: row.nama,
     harga: Number(row.harga),
     lama: Number(row.lama),
+    createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
