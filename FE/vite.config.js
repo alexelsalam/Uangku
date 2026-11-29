@@ -8,6 +8,11 @@ export default defineConfig({
   server: {
     proxy: {
       // semua request /api ke backend di port 3000
+      "/budgets": {
+        target: "http://localhost:3000",
+        changeOrigin: true,
+        secure: false,
+      },
       "/transactions": {
         target: "https://uangku-api.vercel.app",
         changeOrigin: true,

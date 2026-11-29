@@ -1,5 +1,6 @@
 import express, { Request, Response } from "express";
 import transactionsRouter from "./routes/transactions.js";
+import budgetRouter from "./routes/budget.js";
 import authRouter from "./routes/auth.js";
 import middleware from "./middleware/middleware.js";
 import cors from "cors";
@@ -21,6 +22,7 @@ app.use(
 app.use(express.json()); // Middleware untuk parsing JSON
 app.use("/", authRouter);
 app.use("/transactions", middleware, transactionsRouter);
+app.use("/budgets", middleware, budgetRouter);
 
 app.get("/", (req: Request, res: Response) => {
   res.send("API Catatan Uang berjalan");

@@ -10,7 +10,7 @@ import AuthMiddleware from "./utils/AuthMiddleware.js";
 import { HomePage } from "./pages/HomePage.js";
 import { DetailPage } from "./pages/DetailPage.js";
 import { ProfilePage } from "./pages/ProfilePage.js";
-import { BudgetPage } from "./pages/BudgetPage.js";
+import { BudgetPage } from "./features/budget/BudgetPage.js";
 import { AddPage } from "./pages/AddPage.js";
 import { ReportPage } from "./pages/RaportPage.js";
 import { AppProvider, useApp } from "./hooks/useAppContext.js";
