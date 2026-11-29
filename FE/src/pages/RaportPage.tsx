@@ -1,16 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { BarChart, Bar, XAxis, ResponsiveContainer, Tooltip } from "recharts";
-// import { CATEGORIES, MONTHLY_DATA } from "@/data/seed";
-import {
-  formatChangePercent,
-  formatIDR,
-  getDateRangeParams,
-} from "../utils/index";
+import { formatIDR, getDateRangeParams } from "../utils/index";
 import { useAppStore } from "../store/store";
 import { CATEGORIES, FALLBACK_META } from "../data/catergoryMeta";
-import { Icon } from "lucide-react";
-import { Period } from "../utils/interfaces";
 import { useShallow } from "zustand/react/shallow";
+import { MonthlySetting } from "../components/ui/MonthlySetting";
 
 export function ReportPage() {
   const {
@@ -39,14 +33,11 @@ export function ReportPage() {
     })),
   );
 
-  // const { transactions, showToast } = useApp();
-  const [period, setPeriod] = useState<Period>("Bulanan");
-  //membuat tanggal awal dan akhir bulan ini untuk query ke backend
   const { query } = getDateRangeParams(year, month);
   const pieQuery = `tipe=Pengeluaran&${query}`;
   useEffect(() => {
     getAllTransactions(null, query);
-    getTotal();
+    getTotal(query);
     getDataBarTransactions();
     getDataPieTransactions(pieQuery);
   }, [
@@ -54,6 +45,8 @@ export function ReportPage() {
     getTotal,
     getDataBarTransactions,
     getDataPieTransactions,
+    query,
+    pieQuery,
   ]);
 
   const totalIncome = total.pemasukan;
@@ -143,32 +136,7 @@ export function ReportPage() {
       {/* Header */}
       <div className="flex justify-between items-center px-5 py-3">
         <h1 className="text-xl font-bold text-[var(--color-ink)]">Laporan</h1>
-        <button
-          // onClick={() => showToast("📅 Pilih rentang tanggal")}
-          className="flex items-center gap-1.5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-[10px] px-3 py-1.5 text-xs font-semibold text-[var(--color-ink-2)]"
-        >
-          Jun 2026 ▾
-        </button>
-      </div>
-
-      {/* Period pills */}
-      <div className="flex gap-2 px-5 pb-3 overflow-x-auto hide-scrollbar">
-        {(["Bulanan", "Mingguan", "3 Bulan", "Tahunan"] as Period[]).map(
-          (p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border-[1.5px] transition-colors
-              ${
-                period === p
-                  ? "bg-[var(--color-ink)] text-[var(--color-bg)] border-[var(--color-ink)]"
-                  : "bg-transparent text-[var(--color-ink-2)] border-[var(--color-border)]"
-              }`}
-            >
-              {p}
-            </button>
-          ),
-        )}
+        <MonthlySetting align="right" />
       </div>
 
       {/* Stat cards */}
@@ -257,33 +225,40 @@ export function ReportPage() {
         </button>
       </div>
       <div className="px-5 pb-5 mb-20">
-        {catBreakdown.map(({ catId, total, cat }) => {
-          const pct = Math.round((total / totalExpense) * 100);
-          const Icon = cat?.icon || FALLBACK_META.icon;
-          return (
-            <div key={catId} className="mb-3.5">
-              <div className="flex justify-between items-center mb-1.5">
-                <span className="text-sm font-semibold text-[var(--color-ink)]">
-                  {Icon ? (
-                    <Icon size={20} color={cat?.color} strokeWidth={1.75} />
-                  ) : (
-                    "📦"
-                  )}{" "}
-                  {cat!.id}
-                </span>
-                <span className="text-sm font-bold font-mono text-[var(--color-amber)]">
-                  {formatIDR(total, true)}
-                </span>
+        {catBreakdown.length === 0 ? (
+          <div className="py-6 text-center text-xs text-[var(--color-ink-3)]">
+            Belum ada pengeluaran di bulan ini
+          </div>
+        ) : (
+          catBreakdown.map(({ catId, total, cat }) => {
+            const pct =
+              totalExpense > 0 ? Math.round((total / totalExpense) * 100) : 0;
+            const Icon = cat?.icon || FALLBACK_META.icon;
+            return (
+              <div key={catId} className="mb-3.5">
+                <div className="flex justify-between items-center mb-1.5">
+                  <span className="flex items-center gap-1.5 text-sm font-semibold text-[var(--color-ink)]">
+                    {Icon ? (
+                      <Icon size={20} color={cat?.color} strokeWidth={1.75} />
+                    ) : (
+                      "📦"
+                    )}
+                    <span>{cat!.id}</span>
+                  </span>
+                  <span className="text-sm font-bold font-mono text-[var(--color-amber)]">
+                    {formatIDR(total, true)}
+                  </span>
+                </div>
+                <div className="bg-[var(--color-border)] rounded-full h-1.5 overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-700"
+                    style={{ width: `${pct}%`, backgroundColor: cat!.color }}
+                  />
+                </div>
               </div>
-              <div className="bg-[var(--color-border)] rounded-full h-1.5 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-700"
-                  style={{ width: `${pct}%`, backgroundColor: cat!.color }}
-                />
-              </div>
-            </div>
-          );
-        })}
+            );
+          })
+        )}
       </div>
     </div>
   );
