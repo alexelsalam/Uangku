@@ -126,6 +126,21 @@ export async function createCategory(
   };
 }
 
+export async function updateCategory(
+  userId: string,
+  categoryId: string,
+  nama: string,
+): Promise<{ id: string; nama: string } | null> {
+  const result = await pool.query<{ id: string; nama: string }>(
+    `UPDATE budget_categories
+     SET nama = $1
+     WHERE id = $2 AND users_id = $3
+     RETURNING id, nama`,
+    [nama.trim(), categoryId, userId],
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function deleteCategory(
   userId: string,
   categoryId: string,

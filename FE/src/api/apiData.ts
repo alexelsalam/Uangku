@@ -18,11 +18,16 @@ export default async function apiData(
         Authorization: `Bearer ${localStorage.getItem("token")}`,
         "Content-Type": "application/json",
       },
-      body: method === "POST" ? JSON.stringify(payload) : null,
+      body:
+        method === "POST" || method === "PUT"
+          ? JSON.stringify(payload)
+          : undefined,
     });
     if (!res.ok) {
-      const errorData = await res.json();
-      throw new Error(`Error: ${errorData.message || res.statusText}`);
+      const errorData = await res.json().catch(() => ({}));
+      throw new Error(
+        `Error: ${errorData.error || errorData.message || res.statusText}`,
+      );
     }
     const result = await res.json();
     return result;

@@ -38,6 +38,12 @@ export const budgetApi = {
       body: JSON.stringify({ nama }),
     }),
 
+  updateCategory: (categoryId: string, nama: string) =>
+    request<{ id: string; nama: string }>(`/categories/${categoryId}`, {
+      method: "PUT",
+      body: JSON.stringify({ nama }),
+    }),
+
   deleteCategory: (categoryId: string) =>
     request<{ message: string }>(`/categories/${categoryId}`, {
       method: "DELETE",

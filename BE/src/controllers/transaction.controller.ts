@@ -100,7 +100,9 @@ export async function updateTransaction(req: Request, res: Response) {
     const idError = validator.validateId(req.params.id as string);
     if (idError) return res.status(400).json({ error: idError });
 
-    const validationError = validator.validateTransactionPayload(req.body);
+    const validationError = validator.validateTransactionPayload(req.body, {
+      requireExpenseWallet: true,
+    });
     if (validationError)
       return res.status(400).json({ error: validationError });
 

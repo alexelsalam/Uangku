@@ -9,6 +9,7 @@ interface BudgetState {
   error: string | null;
   fetchCategories: () => Promise<void>;
   addCategory: (nama: string) => Promise<void>;
+  updateCategory: (id: string, nama: string) => Promise<void>;
   removeCategory: (id: string) => Promise<void>;
   addItem: (categoryId: string, item: BudgetItemInput) => Promise<void>;
   updateItem: (
@@ -55,6 +56,15 @@ export const useBudgetStore = create<BudgetState>((set) => ({
   addCategory: async (nama) => {
     const created = await budgetApi.createCategory(nama.trim());
     set((s) => ({ categories: [...s.categories, created] }));
+  },
+
+  updateCategory: async (id, nama) => {
+    const updated = await budgetApi.updateCategory(id, nama.trim());
+    set((s) => ({
+      categories: s.categories.map((c) =>
+        c.id === id ? { ...c, nama: updated.nama } : c,
+      ),
+    }));
   },
 
   removeCategory: async (id) => {

@@ -33,6 +33,34 @@ export async function createCategory(req: Request, res: Response) {
   }
 }
 
+export async function updateCategory(req: Request, res: Response) {
+  try {
+    const categoryId = req.params.categoryId as string;
+    const idErr = validator.validateUuid(categoryId, "ID kategori");
+    if (idErr) return res.status(400).json({ error: idErr });
+
+    const err = validator.validateCategoryPayload(
+      req.body as Partial<CategoryPayload>,
+    );
+    if (err) return res.status(400).json({ error: err });
+
+    const updated = await service.updateCategory(
+      req.user as string,
+      categoryId,
+      (req.body as CategoryPayload).nama,
+    );
+    if (!updated) {
+      return res
+        .status(404)
+        .json({ error: "Kategori tidak ditemukan atau bukan milik kamu" });
+    }
+    return res.json(updated);
+  } catch (error) {
+    console.error("updateCategory:", error);
+    return res.status(500).json({ error: SERVER_ERROR });
+  }
+}
+
 export async function deleteCategory(req: Request, res: Response) {
   try {
     const categoryId = req.params.categoryId as string;
