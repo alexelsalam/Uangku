@@ -67,7 +67,7 @@ export const CATEGORIES = [
 
   //Kebutuhan
   {
-    id: "FnB",
+    id: "fnb",
     icon: UtensilsCrossed,
     bg: "#fef3d0",
     color: "#92590e",

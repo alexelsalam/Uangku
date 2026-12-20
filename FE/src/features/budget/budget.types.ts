@@ -16,3 +16,22 @@ export interface BudgetCategory {
 }
 
 export type BudgetItemInput = Omit<BudgetItem, "id" | "createdAt">;
+
+export type WalletType = "Tunai" | "Bank" | "E-wallet" | "Lainnya";
+
+export interface Wallet {
+  id: string;
+  nama: string;
+  jenis: WalletType;
+  saldoAwal: number;
+  pemasukan: number;
+  pengeluaran: number;
+  saldo: number;
+  archived: boolean;
+}
+
+export interface WalletInput {
+  nama: string;
+  jenis: WalletType;
+  saldoAwal: number;
+}

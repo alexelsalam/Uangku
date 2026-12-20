@@ -29,7 +29,7 @@ export function validateTransactionPayload(
   body: Partial<TransactionPayload>,
   options?: { requireExpenseWallet?: boolean },
 ): string | null {
-  const { tipe, kategori, jumlah, pembayaran, waktu, tanggal, wallet_category_id } = body;
+  const { tipe, kategori, jumlah, pembayaran, waktu, tanggal, wallet_category_id, wallet_id } = body;
 
   if (!tipe || !["Pemasukan", "Pengeluaran"].includes(tipe))
     return "tipe harus Pemasukan atau Pengeluaran";
@@ -54,10 +54,14 @@ export function validateTransactionPayload(
   ) {
     return "wallet_category_id tidak valid";
   }
+  if (wallet_id !== undefined && wallet_id !== null &&
+      (typeof wallet_id !== "string" || !isValidUuid(wallet_id))) {
+    return "wallet_id tidak valid";
+  }
   if (
     options?.requireExpenseWallet &&
     tipe === "Pengeluaran" &&
-    !wallet_category_id
+    !wallet_category_id && !wallet_id
   ) {
     return "wallet_category_id wajib dipilih untuk pengeluaran";
   }

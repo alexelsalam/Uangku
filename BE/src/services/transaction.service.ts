@@ -13,20 +13,33 @@ export class WalletNotFoundError extends Error {
   }
 }
 
-async function resolveWalletCategoryId(
+async function resolveWalletId(
+  userId: string,
+  tipe: TransactionPayload["tipe"],
+  walletId?: string | null,
+): Promise<string | null> {
+  if (!walletId) return null;
+  if (tipe !== "Pengeluaran" && tipe !== "Pemasukan") return null;
+
+  const check = await pool.query(
+    `SELECT id FROM wallets WHERE id = $1 AND users_id = $2 AND archived_at IS NULL`,
+    [walletId, userId],
+  );
+  if ((check.rowCount ?? 0) === 0) throw new WalletNotFoundError();
+  return walletId;
+}
+
+async function resolveLegacyWalletCategoryId(
   userId: string,
   tipe: TransactionPayload["tipe"],
   walletCategoryId?: string | null,
 ): Promise<string | null> {
   if (tipe !== "Pengeluaran" || !walletCategoryId) return null;
-
   const check = await pool.query(
     `SELECT id FROM budget_categories WHERE id = $1 AND users_id = $2`,
     [walletCategoryId, userId],
   );
-  if ((check.rowCount ?? 0) === 0) {
-    throw new WalletNotFoundError();
-  }
+  if ((check.rowCount ?? 0) === 0) throw new WalletNotFoundError();
   return walletCategoryId;
 }
 
@@ -53,6 +66,7 @@ export async function findTransactions(
     max,
     pembayaran,
     wallet_category_id,
+    wallet_id,
     dari,
     sampai,
   } = filter;
@@ -63,6 +77,7 @@ export async function findTransactions(
   if (pembayaran) push(`t.pembayaran = $${idx}`, pembayaran.trim());
   if (wallet_category_id)
     push(`t.wallet_category_id = $${idx}`, wallet_category_id.trim());
+  if (wallet_id) push(`t.wallet_id = $${idx}`, wallet_id.trim());
 
   if (min != null) push(`t.jumlah >= $${idx}`, Number(min));
   if (max != null) push(`t.jumlah <= $${idx}`, Number(max));
@@ -83,11 +98,12 @@ export async function findTransactions(
       t.tanggal,
       t.waktu,
       t.catatan,
-      t.wallet_category_id,
-      bc.nama AS wallet_name
+      COALESCE(t.wallet_id, t.wallet_category_id) AS wallet_id,
+      COALESCE(w.nama, bc.nama) AS wallet_name
     FROM transactions t
+    LEFT JOIN wallets w ON w.id = t.wallet_id AND w.users_id = t.users_id
     LEFT JOIN budget_categories bc
-      ON bc.id = t.wallet_category_id AND bc.users_id = t.users_id
+      ON t.wallet_id IS NULL AND bc.id = t.wallet_category_id AND bc.users_id = t.users_id
     WHERE ${conditions.join(" AND ")}
     ORDER BY t.tanggal DESC, t.waktu DESC
     LIMIT $${idx} OFFSET $${idx + 1}
@@ -132,16 +148,13 @@ export async function createTransaction(
   userId: string,
   data: TransactionPayload,
 ) {
-  const walletCategoryId = await resolveWalletCategoryId(
-    userId,
-    data.tipe,
-    data.wallet_category_id,
-  );
+  const walletId = await resolveWalletId(userId, data.tipe, data.wallet_id);
+  const walletCategoryId = walletId ? null : await resolveLegacyWalletCategoryId(userId, data.tipe, data.wallet_category_id);
 
   const query = `
     INSERT INTO transactions
-      (users_id, tipe, kategori, jumlah, pembayaran, waktu, tanggal, catatan, wallet_category_id)
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      (users_id, tipe, kategori, jumlah, pembayaran, waktu, tanggal, catatan, wallet_category_id, wallet_id)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
     RETURNING id
   `;
   const values = [
@@ -154,6 +167,7 @@ export async function createTransaction(
     data.tanggal,
     data.catatan?.trim() ?? null,
     walletCategoryId,
+    walletId,
   ];
 
   const result = await pool.query(query, values);
@@ -165,18 +179,22 @@ export async function updateTransaction(
   userId: string,
   data: TransactionPayload,
 ) {
-  const walletCategoryId = await resolveWalletCategoryId(
-    userId,
-    data.tipe,
-    data.wallet_category_id,
-  );
+  const walletId = await resolveWalletId(userId, data.tipe, data.wallet_id);
+  let walletCategoryId = walletId ? null : await resolveLegacyWalletCategoryId(userId, data.tipe, data.wallet_category_id);
+  if (data.tipe === "Pengeluaran" && data.wallet_id && !data.wallet_category_id) {
+    const existing = await pool.query<{ wallet_category_id: string | null }>(
+      `SELECT wallet_category_id FROM transactions WHERE id = $1 AND users_id = $2`,
+      [id, userId],
+    );
+    walletCategoryId = existing.rows[0]?.wallet_category_id ?? null;
+  }
 
   const query = `
     UPDATE transactions
     SET tipe = $1, kategori = $2, jumlah = $3,
         pembayaran = $4, waktu = $5, tanggal = $6, catatan = $7,
-        wallet_category_id = $8
-    WHERE id = $9 AND users_id = $10
+        wallet_category_id = $8, wallet_id = $9
+    WHERE id = $10 AND users_id = $11
     RETURNING id
   `;
   const values = [
@@ -188,6 +206,7 @@ export async function updateTransaction(
     data.tanggal,
     data.catatan?.trim() ?? null,
     walletCategoryId,
+    walletId,
     id,
     userId,
   ];

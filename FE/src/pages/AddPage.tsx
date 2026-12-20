@@ -7,7 +7,7 @@ import { Payload } from "../utils/interfaces";
 import apiData from "../api/apiData";
 import { jwtDecode } from "jwt-decode";
 import { CustomJwtPayload, TransactionType } from "../types";
-import { useBudgetStore } from "../features/budget/budget.store";
+import { useWalletStore } from "../features/budget/wallet.store";
 import { useApp } from "../hooks/useAppContext";
 import { useAppStore } from "../store/store";
 
@@ -21,9 +21,10 @@ export function AddPage() {
   const navigate = useNavigate();
   const { showToast } = useApp();
   const triggerRefetch = useAppStore((s) => s.triggerRefetch);
-  const budgetCategories = useBudgetStore((s) => s.categories);
-  const budgetLoading = useBudgetStore((s) => s.loading);
-  const fetchBudgetCategories = useBudgetStore((s) => s.fetchCategories);
+  const allWallets = useWalletStore((s) => s.wallets);
+  const wallets = allWallets.filter((wallet) => !wallet.archived);
+  const walletLoading = useWalletStore((s) => s.loading);
+  const fetchWallets = useWalletStore((s) => s.fetchWallets);
 
   const [txType, setTxType] = useState<TransactionType>("Pengeluaran");
   const [numRaw, setNumRaw] = useState("");
@@ -35,24 +36,24 @@ export function AddPage() {
   const [saving, setSaving] = useState(false);
   const displayAmount = numRaw ? formatIDR(parseInt(numRaw)) : "0";
   const cats = txType === "Pengeluaran" ? EXPENSE_CATS : INCOME_CATS;
-  const selectedWallet = budgetCategories.find((w) => w.id === walletCategoryId);
+  const selectedWallet = wallets.find((w) => w.id === walletCategoryId);
   const currentAmount = parseInt(numRaw || "0", 10) || 0;
 
   useEffect(() => {
-    void fetchBudgetCategories();
-  }, [fetchBudgetCategories]);
+    void fetchWallets();
+  }, [fetchWallets]);
 
   useEffect(() => {
     if (txType !== "Pengeluaran") return;
-    if (budgetCategories.length === 0) {
+    if (wallets.length === 0) {
       if (walletCategoryId !== null) setWalletCategoryId(null);
       return;
     }
-    const exists = budgetCategories.some((w) => w.id === walletCategoryId);
+    const exists = wallets.some((w) => w.id === walletCategoryId);
     if (!walletCategoryId || !exists) {
-      setWalletCategoryId(budgetCategories[0].id);
+      setWalletCategoryId(wallets[0].id);
     }
-  }, [txType, budgetCategories, walletCategoryId]);
+  }, [txType, wallets, walletCategoryId]);
   const token = localStorage.getItem("token");
   let username = "";
   if (token) {
@@ -100,7 +101,7 @@ export function AddPage() {
         }),
         tanggal: date,
         users_id: username,
-        wallet_category_id:
+        wallet_id:
           txType === "Pengeluaran" ? walletCategoryId : null,
       };
       const res = await apiData(null, null, "POST", payload);
@@ -114,11 +115,11 @@ export function AddPage() {
       setDate(new Date().toISOString().slice(0, 10));
       setCategoryId(txType === "Pengeluaran" ? "FnB" : "salary");
       setWalletCategoryId(
-        txType === "Pengeluaran" ? (budgetCategories[0]?.id ?? null) : null,
+        txType === "Pengeluaran" ? (wallets[0]?.id ?? null) : null,
       );
       setShowNumpad(false);
       triggerRefetch();
-      await fetchBudgetCategories();
+      await fetchWallets();
       showToast(
         txType === "Pengeluaran" && selectedWallet
           ? `✅ Pengeluaran dicatat dari dompet ${selectedWallet.nama}`
@@ -234,29 +235,29 @@ export function AddPage() {
               <p className="text-[11px] font-bold text-[var(--color-ink-3)] uppercase tracking-wider flex items-center gap-1.5">
                 <Wallet size={12} /> Ambil dari Dompet
               </p>
-              {budgetLoading && budgetCategories.length === 0 && (
+              {walletLoading && wallets.length === 0 && (
                 <span className="text-[10px] text-[var(--color-ink-3)]">
                   Memuat dompet...
                 </span>
               )}
             </div>
 
-            {!budgetLoading && budgetCategories.length === 0 ? (
+            {!walletLoading && wallets.length === 0 ? (
               <div className="bg-[var(--color-surface)] border border-dashed border-[var(--color-border)] rounded-xl p-3.5 flex items-center justify-between gap-3">
                 <p className="text-xs text-[var(--color-ink-2)]">
-                  Belum ada dompet kategori. Buat di Budget untuk mencatat pengeluaran.
+                  Belum ada dompet. Buat dompet di halaman Dompet untuk mencatat pengeluaran.
                 </p>
                 <button
                   type="button"
-                  onClick={() => navigate("/budget")}
+                  onClick={() => navigate("/dompet")}
                   className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--color-ink)] text-[var(--color-bg)] text-xs font-bold cursor-pointer"
                 >
-                  Buat Budget
+                  Buat Dompet
                 </button>
               </div>
             ) : (
               <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
-                {budgetCategories.map((w) => {
+                {wallets.map((w) => {
                   const selected = walletCategoryId === w.id;
                   return (
                     <button
@@ -280,12 +281,12 @@ export function AddPage() {
                       </p>
                       <p
                         className={`text-[10px] font-mono ${
-                          w.remaining < 0
+                          w.saldo < 0
                             ? "text-[var(--color-red)] font-semibold"
                             : "text-[var(--color-ink-3)]"
                         }`}
                       >
-                        Sisa {formatSignedRp(w.remaining)}
+                        Saldo {formatSignedRp(w.saldo)}
                       </p>
                     </button>
                   );
@@ -293,11 +294,11 @@ export function AddPage() {
               </div>
             )}
 
-            {selectedWallet && currentAmount > selectedWallet.remaining && (
+            {selectedWallet && currentAmount > selectedWallet.saldo && (
               <p className="text-[11px] text-[var(--color-red)] font-semibold mt-1.5">
-                Melebihi sisa dompet {selectedWallet.nama} — saldo dompet akan
+                Pengeluaran melebihi saldo dompet {selectedWallet.nama} — saldo dompet akan
                 menjadi{" "}
-                {formatSignedRp(selectedWallet.remaining - currentAmount)}
+                {formatSignedRp(selectedWallet.saldo - currentAmount)}
               </p>
             )}
           </div>

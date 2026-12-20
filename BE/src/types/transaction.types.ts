@@ -8,6 +8,7 @@ export interface TransactionPayload {
   waktu: string;
   tanggal: string;
   catatan?: string;
+  wallet_id?: string | null;
   wallet_category_id?: string | null;
 }
 
@@ -19,6 +20,7 @@ export interface TransactionFilter {
   max?: string;
   pembayaran?: string;
   wallet_category_id?: string;
+  wallet_id?: string;
   dari?: string;
   sampai?: string;
 }

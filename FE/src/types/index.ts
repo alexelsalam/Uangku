@@ -19,6 +19,7 @@ export interface Transaction {
   tanggal: string;
   waktu: string;
   wallet_category_id?: string | null;
+  wallet_id?: string | null;
   wallet_name?: string | null;
 }
 export interface TotalResult {

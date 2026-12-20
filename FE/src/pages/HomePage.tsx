@@ -149,16 +149,17 @@ export function HomePage() {
   // Filtered & grouped transactions
   const filteredTxs = useMemo(() => {
     if (activeFilter === "all") return allTransactions;
-    return allTransactions.filter((t) => t.kategori === activeFilter);
+    return allTransactions.filter(
+      (t) => t.kategori.toLowerCase() === activeFilter.toLowerCase(),
+    );
   }, [allTransactions, activeFilter]);
   const grouped = useMemo(() => groupByDate(filteredTxs), [filteredTxs]);
   const filterCategories = useMemo(() => {
-    const ids = [
-      ...new Set(allTransactions.map((t) => t.kategori.toLowerCase())),
-    ];
-    return ids
-      .map((id) => CATEGORIES.find((c) => c.id === id)!)
-      .filter(Boolean);
+    const ids = new Set(allTransactions.map((t) => t.kategori.toLowerCase()));
+    ids.add("fnb");
+    return CATEGORIES.filter(
+      (category) => category.type === "Pengeluaran" && ids.has(category.id.toLowerCase()),
+    );
   }, [allTransactions]);
   const quickActions = [
     {
@@ -343,11 +344,17 @@ export function HomePage() {
       )}
 
       {/* Transaction List */}
-      <div className=" flex justify-between items-center px-5 mb-3">
+      <div className="flex justify-between items-center px-5 mb-3">
         <p className="text-[11px] font-bold text-ink-2 uppercase tracking-wider">
           Transaksi
         </p>
-        <button className="text-xs font-semibold text-amber">Semua →</button>
+        <button
+          type="button"
+          onClick={() => setActiveFilter("all")}
+          className="text-xs font-semibold text-amber"
+        >
+          Lihat semua →
+        </button>
       </div>
 
       {/* Filter pills */}

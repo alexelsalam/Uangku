@@ -11,6 +11,7 @@ export interface Transactions {
   waktu: string;
   tanggal: string;
   wallet_category_id?: string | null;
+  wallet_id?: string | null;
   wallet_name?: string | null;
 }
 export interface Payload {
@@ -24,4 +25,5 @@ export interface Payload {
   tanggal: string;
   catatan?: string;
   wallet_category_id?: string | null;
+  wallet_id?: string | null;
 }

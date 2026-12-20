@@ -13,7 +13,9 @@ export function TransactionItem({ data }: { data: Transactions[] }) {
     <div>
       {/* Item */}
       {data?.map((item: Transactions, index: number) => {
-        const cat = CATEGORIES.find((c) => c.id === item.kategori);
+        const cat = CATEGORIES.find(
+          (category) => category.id.toLowerCase() === item.kategori.toLowerCase(),
+        );
 
         const Icon = cat?.icon || FALLBACK_META.icon;
         return (

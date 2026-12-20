@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { CATEGORIES, FALLBACK_META } from "../data/catergoryMeta";
 import apiData from "../api/apiData";
 import { useApp } from "../hooks/useAppContext";
-import { useBudgetStore } from "../features/budget/budget.store";
+import { useWalletStore } from "../features/budget/wallet.store";
 import { Check, Wallet, X } from "lucide-react";
 import { jwtDecode } from "jwt-decode";
 import { CustomJwtPayload, TransactionType } from "../types";
@@ -22,9 +22,10 @@ export function DetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { allTransactions, getAllTransactions, triggerRefetch } = useAppStore();
-  const budgetCategories = useBudgetStore((s) => s.categories);
-  const budgetLoading = useBudgetStore((s) => s.loading);
-  const fetchBudgetCategories = useBudgetStore((s) => s.fetchCategories);
+  const allWallets = useWalletStore((s) => s.wallets);
+  const wallets = allWallets.filter((wallet) => !wallet.archived);
+  const walletLoading = useWalletStore((s) => s.loading);
+  const fetchWallets = useWalletStore((s) => s.fetchWallets);
 
   const [isEditing, setIsEditing] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -38,22 +39,22 @@ export function DetailPage() {
 
   useEffect(() => {
     void getAllTransactions();
-    void fetchBudgetCategories();
-  }, [getAllTransactions, fetchBudgetCategories]);
+    void fetchWallets();
+  }, [getAllTransactions, fetchWallets]);
 
   const tx = allTransactions.find((t) => String(t.id) === id);
 
   useEffect(() => {
     if (!isEditing || txType !== "Pengeluaran") return;
-    if (budgetCategories.length === 0) {
+    if (wallets.length === 0) {
       if (walletCategoryId !== null) setWalletCategoryId(null);
       return;
     }
-    const exists = budgetCategories.some((w) => w.id === walletCategoryId);
+    const exists = wallets.some((w) => w.id === walletCategoryId);
     if (!walletCategoryId || !exists) {
-      setWalletCategoryId(budgetCategories[0].id);
+      setWalletCategoryId(wallets[0].id);
     }
-  }, [isEditing, txType, budgetCategories, walletCategoryId]);
+  }, [isEditing, txType, wallets, walletCategoryId]);
 
   if (!tx)
     return (
@@ -61,7 +62,9 @@ export function DetailPage() {
         Transaksi tidak ditemukan
       </div>
     );
-  const cat = CATEGORIES.find((c) => c.id === tx.kategori);
+  const cat = CATEGORIES.find(
+    (category) => category.id.toLowerCase() === tx.kategori.toLowerCase(),
+  );
   const isExpense = tx.tipe === "Pengeluaran";
 
   const openEditModal = () => {
@@ -79,11 +82,11 @@ export function DetailPage() {
     setCategoryId(matchedCat ? matchedCat.id : catsForType[0].id);
     setWalletCategoryId(
       initialType === "Pengeluaran"
-        ? (tx.wallet_category_id ?? budgetCategories[0]?.id ?? null)
+        ? (tx.wallet_id ?? tx.wallet_category_id ?? wallets[0]?.id ?? null)
         : null,
     );
     setIsEditing(true);
-    void fetchBudgetCategories();
+    void fetchWallets();
   };
 
   const handleSaveEdit = async () => {
@@ -125,7 +128,7 @@ export function DetailPage() {
         waktu: time || "00:00",
         tanggal: date,
         users_id: username,
-        wallet_category_id: txType === "Pengeluaran" ? walletCategoryId : null,
+        wallet_id: txType === "Pengeluaran" ? walletCategoryId : null,
       };
       const res = await apiData(String(tx.id), null, "PUT", payload);
       if (!res) {
@@ -133,7 +136,7 @@ export function DetailPage() {
       }
       await getAllTransactions();
       triggerRefetch();
-      await fetchBudgetCategories();
+      await fetchWallets();
       setIsEditing(false);
       showToast("✅ Transaksi diperbarui");
     } catch (err) {
@@ -150,7 +153,7 @@ export function DetailPage() {
         throw new Error("gagal dihapus/id salah");
       }
       triggerRefetch();
-      await fetchBudgetCategories();
+      await fetchWallets();
       showToast("🗑 Transaksi dihapus");
     } catch (err) {
       showToast(err instanceof Error ? err.message : String(err));
@@ -162,15 +165,15 @@ export function DetailPage() {
   const Icon = cat?.icon;
   const editCats = txType === "Pengeluaran" ? EXPENSE_CATS : INCOME_CATS;
   const editAmount = parseInt(amountRaw || "0", 10) || 0;
-  const selectedWallet = budgetCategories.find(
+  const selectedWallet = wallets.find(
     (w) => w.id === walletCategoryId,
   );
   const originalSameWalletDeduction =
-    tx.tipe === "Pengeluaran" && tx.wallet_category_id === walletCategoryId
+    tx.tipe === "Pengeluaran" && (tx.wallet_id ?? tx.wallet_category_id) === walletCategoryId
       ? Number(tx.jumlah) || 0
       : 0;
   const availableBeforeEdit = selectedWallet
-    ? selectedWallet.remaining + originalSameWalletDeduction
+    ? selectedWallet.saldo + originalSameWalletDeduction
     : 0;
 
   return (
@@ -318,7 +321,7 @@ export function DetailPage() {
                     setCategoryId(EXPENSE_CATS[0].id);
                   }
                   setWalletCategoryId(
-                    tx.wallet_category_id ?? budgetCategories[0]?.id ?? null,
+                    tx.wallet_id ?? tx.wallet_category_id ?? wallets[0]?.id ?? null,
                   );
                 }}
                 className={`flex-1 py-2 text-xs font-bold rounded-[10px] transition-all cursor-pointer ${
@@ -414,22 +417,22 @@ export function DetailPage() {
                 <p className="text-[11px] font-bold text-ink-3 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <Wallet size={12} /> Ambil dari Dompet
                 </p>
-                {!budgetLoading && budgetCategories.length === 0 ? (
+                {!walletLoading && wallets.length === 0 ? (
                   <div className="bg-surface border border-dashed border-border rounded-xl p-3 flex items-center justify-between gap-2">
                     <p className="text-xs text-ink-2">
-                      Belum ada dompet kategori.
+                      Belum ada dompet.
                     </p>
                     <button
                       type="button"
-                      onClick={() => navigate("/budget")}
+                      onClick={() => navigate("/dompet")}
                       className="shrink-0 px-3 py-1.5 rounded-lg bg-ink text-bg text-xs font-bold cursor-pointer"
                     >
-                      Buat Budget
+                      Buat Dompet
                     </button>
                   </div>
                 ) : (
                   <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
-                    {budgetCategories.map((w) => {
+                    {wallets.map((w) => {
                       const selected = walletCategoryId === w.id;
                       return (
                         <button
@@ -451,12 +454,12 @@ export function DetailPage() {
                           </p>
                           <p
                             className={`text-[10px] font-mono ${
-                              w.remaining < 0
+                              w.saldo < 0
                                 ? "text-red font-semibold"
                                 : "text-ink-3"
                             }`}
                           >
-                            Sisa {formatSignedRp(w.remaining)}
+                            Saldo {formatSignedRp(w.saldo)}
                           </p>
                         </button>
                       );

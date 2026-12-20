@@ -18,6 +18,7 @@ export async function getTransactions(req: Request, res: Response) {
       max,
       pembayaran,
       wallet_category_id,
+      wallet_id,
       dari,
       sampai,
     } = req.query as Record<string, string | undefined>;
@@ -34,6 +35,8 @@ export async function getTransactions(req: Request, res: Response) {
       return res.status(400).json({ error: "max harus angka" });
     if (wallet_category_id && !validator.isValidUuid(wallet_category_id))
       return res.status(400).json({ error: "wallet_category_id tidak valid" });
+    if (wallet_id && !validator.isValidUuid(wallet_id))
+      return res.status(400).json({ error: "wallet_id tidak valid" });
 
     const filter: TransactionFilter = {
       id,
@@ -43,6 +46,7 @@ export async function getTransactions(req: Request, res: Response) {
       max,
       pembayaran,
       wallet_category_id,
+      wallet_id,
       dari,
       sampai,
     };
