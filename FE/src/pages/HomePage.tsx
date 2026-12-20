@@ -381,7 +381,12 @@ export function HomePage() {
                   : "bg-transparent text-ink-2 border-border"
               }`}
           >
-            {cat.id}
+            <cat.icon
+              size={14}
+              strokeWidth={1.9}
+              style={{ color: activeFilter === cat.id ? "currentColor" : cat.color }}
+            />
+            <span>{cat.id}</span>
           </button>
         ))}
       </div>

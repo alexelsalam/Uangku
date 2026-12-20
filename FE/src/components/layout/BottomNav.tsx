@@ -25,7 +25,7 @@ export function BottomNav() {
     "/",
   )[1] as NavItemDef["id"];
   return (
-    <nav className="absolute bottom-0 left-0 right-0 bg-[var(--color-surface)] border-t border-[var(--color-border)] flex items-end px-0 pt-2 pb-1 flex-shrink-0 ">
+    <nav className="fixed inset-x-0 bottom-0 z-50 mx-auto flex min-h-[4.5rem] w-full max-w-sm items-end border-t border-[var(--color-border)] bg-[var(--color-surface)] px-1 pt-2 pb-[calc(0.25rem+env(safe-area-inset-bottom))] shadow-[0_-4px_18px_rgba(26,22,18,0.08)]">
       {NAV_ITEMS.map((item) => {
         if (item.isFab) {
           return (

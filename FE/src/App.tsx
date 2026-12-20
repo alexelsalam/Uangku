@@ -21,7 +21,7 @@ import { Toast } from "./components/ui/Toast.js";
 function App() {
   return (
     <AppProvider>
-      <div className="flex flex-col h-screen max-w-sm mx-auto bg-bg relative overflow-hidden shadow-2xl">
+      <div className="flex flex-col h-screen min-h-0 max-w-sm mx-auto bg-bg relative overflow-hidden shadow-2xl" style={{ height: "100dvh" }}>
         <Router>
           <Routes>
             <Route element={<Middleware />}>

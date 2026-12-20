@@ -11,9 +11,10 @@ export default function Middleware() {
     return null;
   }
   return (
-    <div className="relative ">
-      {/* <Nav /> */}
-      <Outlet />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+      <main className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
+        <Outlet />
+      </main>
       <BottomNav />
     </div>
   );
